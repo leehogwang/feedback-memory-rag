@@ -1,7 +1,7 @@
 import pytest
 
 from feedback_rag.models import Source
-from feedback_rag.rag.generate import append_sources, question_answering
+from feedback_rag.rag.generate import append_sources, question_answering, strip_model_sources
 
 
 def test_append_sources_uses_code_supplied_sources():
@@ -17,6 +17,23 @@ def test_append_sources_uses_code_supplied_sources():
 def test_append_sources_rejects_empty_sources():
     with pytest.raises(ValueError, match="sources must not be empty"):
         append_sources("RAG 답변입니다.", [])
+
+
+def test_strip_model_sources_removes_fake_source_section():
+    raw_answer = "RAG 답변입니다.\n\nSources\n- fake source (http://fake.example)"
+
+    assert strip_model_sources(raw_answer) == "RAG 답변입니다."
+
+
+def test_append_sources_removes_model_fabricated_sources_before_real_sources():
+    answer = append_sources(
+        "RAG 답변입니다.\n\nSources\n- fake source (http://fake.example)",
+        [Source(title="frontend task #001", url="log://frontend/frontend-0001", score=0.95)],
+    )
+
+    assert "http://fake.example" not in answer
+    assert answer.count("Sources") == 1
+    assert answer.endswith("- frontend task #001 (log://frontend/frontend-0001, score=0.9500)")
 
 
 class FakeMessage:
@@ -71,6 +88,25 @@ def test_question_answering_calls_chat_and_appends_sources():
         {
             "model": "test-chat",
             "temperature": 0,
-            "messages": [{"role": "user", "content": "프롬프트"}],
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "Answer using only the user prompt context. Sources are appended by code. "
+                        "Do not include a Sources, References, Citations, or 출처 section."
+                    ),
+                },
+                {"role": "user", "content": "프롬프트"},
+            ],
         }
     ]
+
+
+def test_question_answering_strips_fake_sources_from_model_answer():
+    client = FakeOpenAIClient("본문 답변\n\nReferences\n- fake (log://fake)")
+    sources = [Source(title="frontend task #001", url="log://frontend/frontend-0001", score=0.95)]
+
+    answer = question_answering("프롬프트", sources, chat_model="test-chat", openai_client=client)
+
+    assert "log://fake" not in answer
+    assert answer.endswith("- frontend task #001 (log://frontend/frontend-0001, score=0.9500)")
