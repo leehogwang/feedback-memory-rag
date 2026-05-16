@@ -25,6 +25,14 @@ def clients():
     return openai_client, pinecone_index
 
 
+def split_answer_sources(answer: str) -> tuple[str, str]:
+    # question_answering이 붙이는 표준 Sources 구간만 분리해 본문과 출처를 따로 보여줍니다.
+    body, separator, sources = answer.partition("\n\nSources\n")
+    if not separator:
+        return answer, ""
+    return body, sources
+
+
 st.set_page_config(page_title="Feedback Coding Agent RAG", layout="wide")
 
 st.title("Feedback Coding Agent RAG")
@@ -44,24 +52,31 @@ with control_right:
     min_score = st.slider("Minimum user_score", min_value=1, max_value=5, value=4)
 
 if st.button("Compare RAG vs Vanilla", type="primary"):
-    try:
-        openai_client, pinecone_index = clients()
-        result = run_comparison(
-            prompt=prompt,
-            namespace=namespace,
-            top_k=top_k,
-            openai_client=openai_client,
-            pinecone_index=pinecone_index,
-            chat_model=CHAT_MODEL,
-            min_score=min_score,
-        )
+    if not prompt.strip():
+        st.error("Prompt is required.")
+    else:
+        try:
+            openai_client, pinecone_index = clients()
+            result = run_comparison(
+                prompt=prompt,
+                namespace=namespace,
+                top_k=top_k,
+                openai_client=openai_client,
+                pinecone_index=pinecone_index,
+                chat_model=CHAT_MODEL,
+                min_score=min_score,
+            )
+            rag_answer, rag_sources = split_answer_sources(result.rag_answer)
 
-        rag_column, vanilla_column = st.columns(2)
-        with rag_column:
-            st.subheader("RAG")
-            st.markdown(result.rag_answer)
-        with vanilla_column:
-            st.subheader("Vanilla")
-            st.markdown(result.vanilla_answer)
-    except Exception as exc:
-        st.error(str(exc))
+            rag_column, vanilla_column = st.columns(2)
+            with rag_column:
+                st.subheader("RAG")
+                st.markdown(rag_answer)
+                if rag_sources:
+                    st.markdown("#### Sources")
+                    st.markdown(rag_sources)
+            with vanilla_column:
+                st.subheader("Vanilla")
+                st.markdown(result.vanilla_answer)
+        except Exception as exc:
+            st.error(str(exc))
