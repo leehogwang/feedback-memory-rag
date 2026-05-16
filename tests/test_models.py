@@ -31,6 +31,8 @@ def test_coding_log_builds_embedding_text_and_metadata():
     assert metadata["title"] == "frontend task #001 - todo web app"
     assert metadata["url"] == "log://frontend/frontend-0001"
     assert metadata["user_score"] == 5
+    assert metadata["created_at"] == "2026-05-16"
+    assert metadata["created_at_yyyymmdd"] == 20260516
 
 
 def test_coding_log_rejects_invalid_namespace():
@@ -46,6 +48,14 @@ def test_coding_log_rejects_invalid_score():
     kwargs["user_score"] = 6
 
     with pytest.raises(ValueError, match="user_score"):
+        CodingLog(**kwargs)
+
+
+def test_coding_log_rejects_malformed_created_at():
+    kwargs = valid_log_kwargs()
+    kwargs["created_at"] = "2026/05/16"
+
+    with pytest.raises(ValueError, match="created_at"):
         CodingLog(**kwargs)
 
 

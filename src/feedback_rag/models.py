@@ -1,5 +1,6 @@
 import math
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from feedback_rag.constants import NAMESPACES
@@ -8,6 +9,14 @@ from feedback_rag.constants import NAMESPACES
 # 출처 추적에 쓰는 문자열 필드는 공백만 있어도 실제 citation으로 쓸 수 없습니다.
 def _invalid_required_strings(fields: dict[str, Any]) -> list[str]:
     return [name for name, value in fields.items() if not isinstance(value, str) or not value.strip()]
+
+
+def _parse_yyyymmdd(value: str, field_name: str) -> int:
+    try:
+        parsed = datetime.strptime(value, "%Y-%m-%d")
+    except ValueError as exc:
+        raise ValueError(f"{field_name} must use YYYY-MM-DD format: {value}") from exc
+    return int(parsed.strftime("%Y%m%d"))
 
 
 @dataclass(frozen=True)
@@ -48,6 +57,8 @@ class CodingLog:
             raise ValueError(f"Invalid namespace: {self.namespace}")
         if self.user_score < 1 or self.user_score > 5:
             raise ValueError(f"user_score must be between 1 and 5: {self.user_score}")
+        # Pinecone의 범위 비교 필터는 숫자 필드에 적용해야 하므로 날짜 형식을 미리 검증합니다.
+        _parse_yyyymmdd(self.created_at, "created_at")
 
     def embedding_text(self) -> str:
         return (
@@ -68,6 +79,7 @@ class CodingLog:
             "style": self.style,
             "task_kind": self.task_kind,
             "created_at": self.created_at,
+            "created_at_yyyymmdd": _parse_yyyymmdd(self.created_at, "created_at"),
         }
 
     def to_json_dict(self) -> dict[str, Any]:

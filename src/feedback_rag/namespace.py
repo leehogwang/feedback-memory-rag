@@ -10,6 +10,16 @@ KEYWORDS_BY_NAMESPACE = {
 }
 
 
+def _validate_keyword_coverage() -> None:
+    missing = [namespace for namespace in NAMESPACES if namespace not in KEYWORDS_BY_NAMESPACE]
+    if missing:
+        joined = ", ".join(missing)
+        raise RuntimeError(f"Missing namespace keyword entries: {joined}")
+
+
+_validate_keyword_coverage()
+
+
 def choose_namespace(prompt: str) -> str:
     """명시적 네임스페이스가 없을 때 프롬프트 키워드로 검색 영역을 고릅니다."""
     lowered_prompt = prompt.lower()
@@ -23,4 +33,10 @@ def choose_namespace(prompt: str) -> str:
     if all(score == 0 for score in scores.values()):
         return "planning"
 
-    return max(NAMESPACES, key=lambda namespace: scores[namespace])
+    top_score = max(scores.values())
+    top_namespaces = [namespace for namespace in NAMESPACES if scores[namespace] == top_score]
+    if len(top_namespaces) > 1:
+        candidates = ", ".join(top_namespaces)
+        raise ValueError(f"ambiguous namespace routing candidates: {candidates}")
+
+    return top_namespaces[0]
