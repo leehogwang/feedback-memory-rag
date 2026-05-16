@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from feedback_rag.data_generation import generate_logs
 from feedback_rag.dataset import batch_items, load_logs_jsonl, validate_namespace_counts, write_logs_jsonl
 
@@ -27,3 +29,10 @@ def test_validate_namespace_counts_requires_minimum_per_namespace():
 
     assert counts["frontend"] == 60
     assert counts["ai_modeling"] == 60
+
+
+def test_validate_namespace_counts_rejects_short_namespace_counts():
+    logs = generate_logs(per_namespace=59)
+
+    with pytest.raises(ValueError):
+        validate_namespace_counts(logs, minimum_per_namespace=60)
