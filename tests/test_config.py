@@ -1,5 +1,6 @@
 import pytest
 
+import feedback_rag.config as config
 from feedback_rag.config import load_settings
 from feedback_rag.constants import EMBEDDING_DIMENSION, EMBEDDING_MODEL, INDEX_METRIC
 
@@ -11,6 +12,7 @@ def test_assignment_model_constants_are_fixed():
 
 
 def test_load_settings_fails_fast_when_required_keys_missing(monkeypatch):
+    monkeypatch.setattr(config, "load_dotenv", lambda: None)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("PINECONE_API_KEY", raising=False)
     monkeypatch.delenv("PINECONE_INDEX_NAME", raising=False)
@@ -25,6 +27,7 @@ def test_load_settings_fails_fast_when_required_keys_missing(monkeypatch):
 
 
 def test_load_settings_reads_environment(monkeypatch):
+    monkeypatch.setattr(config, "load_dotenv", lambda: None)
     monkeypatch.setenv("OPENAI_API_KEY", "test-openai")
     monkeypatch.setenv("PINECONE_API_KEY", "test-pinecone")
     monkeypatch.setenv("PINECONE_INDEX_NAME", "feedback-coding-agent-rag")
