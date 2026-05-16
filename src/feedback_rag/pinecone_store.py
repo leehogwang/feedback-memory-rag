@@ -9,6 +9,7 @@ from feedback_rag.dataset import batch_items
 from feedback_rag.models import CodingLog
 
 Vector = dict[str, Any]
+ServerlessSpec = None
 
 
 def create_pinecone_client(settings):
@@ -28,7 +29,12 @@ def ensure_index(client, settings) -> None:
     if settings.pinecone_index_name in _index_names(client):
         return
 
-    from pinecone import ServerlessSpec
+    global ServerlessSpec
+    if ServerlessSpec is None:
+        # 테스트에서는 이 이름을 fake로 바꾸고, 실제 실행에서는 Pinecone SDK를 여기서 로드합니다.
+        from pinecone import ServerlessSpec as PineconeServerlessSpec
+
+        ServerlessSpec = PineconeServerlessSpec
 
     client.create_index(
         name=settings.pinecone_index_name,
