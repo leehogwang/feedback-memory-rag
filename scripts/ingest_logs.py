@@ -10,7 +10,7 @@ if str(SRC_DIR) not in sys.path:
 
 from feedback_rag.config import load_settings
 from feedback_rag.dataset import load_logs_jsonl, validate_namespace_counts
-from feedback_rag.embeddings import embed_texts
+from feedback_rag.embeddings import embed_logs_with_cache
 from feedback_rag.pinecone_store import (
     create_pinecone_client,
     ensure_index,
@@ -22,6 +22,7 @@ from feedback_rag.pinecone_store import (
 
 DISPLAY_PATH = Path("data/raw/coding_logs.jsonl")
 INPUT_PATH = REPO_ROOT / DISPLAY_PATH
+CACHE_PATH = REPO_ROOT / "data/processed/embeddings_cache.json"
 
 
 def main() -> None:
@@ -32,8 +33,7 @@ def main() -> None:
     from openai import OpenAI
 
     openai_client = OpenAI(api_key=settings.openai_api_key)
-    texts = [log.embedding_text() for log in logs]
-    embeddings = embed_texts(openai_client, texts)
+    embeddings = embed_logs_with_cache(openai_client, logs, CACHE_PATH)
 
     pinecone_client = create_pinecone_client(settings)
     ensure_index(pinecone_client, settings)
