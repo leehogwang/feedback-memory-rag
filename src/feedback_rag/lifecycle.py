@@ -46,6 +46,14 @@ def run_delete_examples(index) -> None:
     index.delete(delete_all=True, namespace=LIFECYCLE_NAMESPACE)
 
 
+def maybe_run_delete_examples(index, apply_deletes: bool) -> bool:
+    if not apply_deletes:
+        return False
+
+    run_delete_examples(index)
+    return True
+
+
 def compare_fetch_query(index, query_vector: Sequence[float]) -> dict[str, Any]:
     fetch_started = perf_counter()
     fetch_result = index.fetch(ids=[DEMO_VECTOR_ID], namespace=LIFECYCLE_NAMESPACE)
@@ -65,4 +73,38 @@ def compare_fetch_query(index, query_vector: Sequence[float]) -> dict[str, Any]:
         "query_seconds": query_seconds,
         "fetch_result": fetch_result,
         "query_result": query_result,
+    }
+
+
+def _value_from_mapping_or_attr(value: Any, key: str, default: Any = None) -> Any:
+    if isinstance(value, dict):
+        return value.get(key, default)
+    return getattr(value, key, default)
+
+
+def _sequence_length(value: Any) -> int:
+    if value is None:
+        return 0
+    try:
+        return len(value)
+    except TypeError:
+        return sum(1 for _ in value)
+
+
+def summarize_fetch_query(comparison: dict[str, Any]) -> dict[str, object]:
+    fetch_result = comparison.get("fetch_result")
+    query_result = comparison.get("query_result")
+    fetch_vectors = _value_from_mapping_or_attr(fetch_result, "vectors", {})
+    query_matches = _value_from_mapping_or_attr(query_result, "matches", []) or []
+    top_match = query_matches[0] if query_matches else None
+    usage = _value_from_mapping_or_attr(query_result, "usage")
+
+    return {
+        "fetch_seconds": comparison.get("fetch_seconds"),
+        "query_seconds": comparison.get("query_seconds"),
+        "fetch_returned_vectors": bool(fetch_vectors),
+        "query_match_count": _sequence_length(query_matches),
+        "query_top_match_id": _value_from_mapping_or_attr(top_match, "id"),
+        "query_top_match_score": _value_from_mapping_or_attr(top_match, "score"),
+        "query_read_units": _value_from_mapping_or_attr(usage, "read_units"),
     }

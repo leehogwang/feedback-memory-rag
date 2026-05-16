@@ -1,8 +1,10 @@
 from feedback_rag.lifecycle import (
     build_lifecycle_demo_record,
     compare_fetch_query,
+    maybe_run_delete_examples,
     run_delete_examples,
     run_update_example,
+    summarize_fetch_query,
 )
 
 
@@ -68,6 +70,26 @@ def test_run_delete_examples_uses_three_delete_modes():
     assert ("delete", {"delete_all": True, "namespace": "demo_lifecycle"}) in index.calls
 
 
+def test_maybe_run_delete_examples_skips_deletes_by_default():
+    index = FakeIndex()
+
+    deletes_ran = maybe_run_delete_examples(index, apply_deletes=False)
+
+    assert deletes_ran is False
+    assert index.calls == []
+
+
+def test_maybe_run_delete_examples_applies_deletes_when_requested():
+    index = FakeIndex()
+
+    deletes_ran = maybe_run_delete_examples(index, apply_deletes=True)
+
+    assert deletes_ran is True
+    assert ("delete", {"ids": ["demo-lifecycle-0001"], "namespace": "demo_lifecycle"}) in index.calls
+    assert ("delete", {"filter": {"user_score": {"$lt": 2}}, "namespace": "demo_lifecycle"}) in index.calls
+    assert ("delete", {"delete_all": True, "namespace": "demo_lifecycle"}) in index.calls
+
+
 def test_compare_fetch_query_returns_timings_and_results():
     index = FullFakeIndex()
 
@@ -87,3 +109,58 @@ def test_compare_fetch_query_returns_timings_and_results():
     assert result["query_seconds"] >= 0
     assert result["fetch_result"]["vectors"]["demo-lifecycle-0001"]["id"] == "demo-lifecycle-0001"
     assert result["query_result"]["matches"][0]["id"] == "demo-lifecycle-0001"
+
+
+def test_summarize_fetch_query_extracts_report_fields_from_dict_results():
+    comparison = {
+        "fetch_seconds": 0.001,
+        "query_seconds": 0.002,
+        "fetch_result": {"vectors": {"demo-lifecycle-0001": {"id": "demo-lifecycle-0001"}}},
+        "query_result": {
+            "matches": [{"id": "demo-lifecycle-0001", "score": 0.98}],
+            "usage": {"read_units": 3},
+        },
+    }
+
+    summary = summarize_fetch_query(comparison)
+
+    assert summary == {
+        "fetch_seconds": 0.001,
+        "query_seconds": 0.002,
+        "fetch_returned_vectors": True,
+        "query_match_count": 1,
+        "query_top_match_id": "demo-lifecycle-0001",
+        "query_top_match_score": 0.98,
+        "query_read_units": 3,
+    }
+
+
+def test_summarize_fetch_query_tolerates_simple_sdk_like_objects():
+    class Match:
+        id = "demo-lifecycle-0001"
+        score = 0.97
+
+    class FetchResult:
+        vectors = {"demo-lifecycle-0001": object()}
+
+    class Usage:
+        read_units = 2
+
+    class QueryResult:
+        matches = [Match()]
+        usage = Usage()
+
+    summary = summarize_fetch_query(
+        {
+            "fetch_seconds": 0.003,
+            "query_seconds": 0.004,
+            "fetch_result": FetchResult(),
+            "query_result": QueryResult(),
+        }
+    )
+
+    assert summary["fetch_returned_vectors"] is True
+    assert summary["query_match_count"] == 1
+    assert summary["query_top_match_id"] == "demo-lifecycle-0001"
+    assert summary["query_top_match_score"] == 0.97
+    assert summary["query_read_units"] == 2
