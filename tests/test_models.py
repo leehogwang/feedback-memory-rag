@@ -49,12 +49,52 @@ def test_coding_log_rejects_invalid_score():
         CodingLog(**kwargs)
 
 
+def test_coding_log_rejects_non_string_required_field():
+    kwargs = valid_log_kwargs()
+    kwargs["title"] = None
+
+    with pytest.raises(ValueError, match="title"):
+        CodingLog(**kwargs)
+
+
 def test_source_markdown_uses_real_metadata_only():
     source = Source(title="frontend task #001", url="log://frontend/frontend-0001", score=0.91)
 
     assert source.to_markdown() == "- frontend task #001 (log://frontend/frontend-0001, score=0.9100)"
 
 
+@pytest.mark.parametrize(
+    ("title", "url"),
+    [
+        ("", "log://frontend/frontend-0001"),
+        ("   ", "log://frontend/frontend-0001"),
+        ("frontend task #001", ""),
+        ("frontend task #001", "   "),
+    ],
+)
+def test_source_rejects_blank_title_or_url(title, url):
+    with pytest.raises(ValueError, match="Source"):
+        Source(title=title, url=url, score=0.91)
+
+
+def test_source_rejects_non_finite_score():
+    with pytest.raises(ValueError, match="score"):
+        Source(title="frontend task #001", url="log://frontend/frontend-0001", score=float("nan"))
+
+
 def test_retrieved_doc_requires_text_title_url():
     with pytest.raises(ValueError, match="metadata"):
         RetrievedDoc(id="bad", text="", title="", url="", score=0.5)
+
+
+@pytest.mark.parametrize(
+    ("text", "title", "url"),
+    [
+        ("   ", "frontend task #001", "log://frontend/frontend-0001"),
+        ("retrieved text", "   ", "log://frontend/frontend-0001"),
+        ("retrieved text", "frontend task #001", "   "),
+    ],
+)
+def test_retrieved_doc_rejects_whitespace_only_metadata(text, title, url):
+    with pytest.raises(ValueError, match="metadata"):
+        RetrievedDoc(id="bad", text=text, title=title, url=url, score=0.5)
