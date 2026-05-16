@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import TypeVar
 
 from feedback_rag.constants import BATCH_SIZE, NAMESPACES
@@ -15,12 +17,31 @@ T = TypeVar("T")
 def write_logs_jsonl(logs: Iterable[CodingLog], path: Path | str) -> None:
     output_path = Path(path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path: Path | None = None
 
-    with output_path.open("w", encoding="utf-8") as file:
-        for log in logs:
-            # 모델의 public 직렬화 메서드를 통과시켜 저장 스키마를 한 곳에서 관리합니다.
-            payload = log.to_json_dict()
-            file.write(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n")
+    try:
+        with NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            dir=output_path.parent,
+            prefix=f".{output_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as file:
+            temp_path = Path(file.name)
+            for log in logs:
+                # 모델의 public 직렬화 메서드를 통과시켜 저장 스키마를 한 곳에서 관리합니다.
+                payload = log.to_json_dict()
+                file.write(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n")
+            file.flush()
+            os.fsync(file.fileno())
+
+        # 같은 디렉터리의 임시 파일을 최종 경로로 교체해 중간 실패 시 기존 파일을 보존합니다.
+        temp_path.replace(output_path)
+        temp_path = None
+    finally:
+        if temp_path is not None and temp_path.exists():
+            temp_path.unlink()
 
 
 def load_logs_jsonl(path: Path | str) -> list[CodingLog]:
