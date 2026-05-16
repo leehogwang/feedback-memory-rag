@@ -17,19 +17,19 @@
 - 인덱스는 같은 차원/metric을 공유하는 벡터 저장 공간.
 - 네임스페이스는 하나의 인덱스 안에서 도메인별 데이터를 논리적으로 분리하는 단위.
 - 본 프로젝트 네임스페이스: `frontend`, `backend`, `debugging`, `planning`, `ai_modeling`.
-- 보고서에 `describe_index_stats()` 출력 또는 캡처를 넣어 namespace별 60개, 총 300개 구조를 설명.
+- 실제 적재 후 보고서에 `describe_index_stats()` 출력 또는 캡처를 넣어 namespace별 60개, 총 300개 구조를 설명.
 
 ### 2.2 Fetch vs Query
 
 - Fetch: ID를 알고 있을 때 특정 벡터/메타데이터를 직접 조회.
 - Query: 질문 임베딩을 기준으로 의미적으로 가까운 벡터를 검색.
-- 같은 데이터에 대해 결과, 사용 목적, 속도, RU(Read Unit) 비용 관점 차이를 `lifecycle_demo.py` 결과로 비교.
+- 같은 데이터에 대해 결과, 사용 목적, 속도, 그리고 Pinecone 응답에 RU 정보가 제공되는 경우의 Read Unit 차이를 `lifecycle_demo.py` 결과로 비교.
 
 ### 2.3 RU(Read Unit)
 
 - Query/Fetch 같은 읽기 작업에서 Pinecone이 과금 또는 사용량 측정에 활용하는 단위.
 - `top_k`, metadata 포함 여부, 검색 범위가 비용에 영향을 줄 수 있음을 설명.
-- top_k 실험에서 품질과 RU 균형을 함께 논의.
+- 본 구현의 `top_k` 실험은 RU 실측이 아니라 출처 수, 상위 출처, 답변 길이, 성공/실패 상태를 기록하므로, RU는 Pinecone 응답/문서 기반의 운영 고려사항으로 별도 논의한다.
 
 ### 2.4 거리 측정 기준 비교
 
@@ -75,9 +75,9 @@
 
 ### 3.4 확장 기능 설계
 
-- Metadata filter: `user_score`, `framework`, `task_kind`, `created_at` 기반 필터.
-- UI: Streamlit에서 namespace, top_k, filter 옵션 노출.
-- top_k experiment: `top_k=1/3/5/10` 변화에 따른 검색 품질, 답변 품질, RU 비용 균형 분석.
+- Metadata filter: 코드 수준에서는 `user_score`, `framework`, `task_kind`, `created_at_yyyymmdd` 기반 필터를 지원한다.
+- UI: Streamlit에서 namespace, top_k, minimum `user_score` 필터, RAG/Vanilla 비교, Sources를 노출한다.
+- top_k experiment: `top_k=1/3/5/10` 변화에 따른 출처 수, 상위 출처, 답변 길이, 성공/실패 상태를 분석한다.
 
 ## 4. 구현 상세
 
@@ -113,19 +113,19 @@
   - Metadata filter 기반 삭제: `filter={...}`
   - Namespace 전체 삭제: `delete_all=True`
 - 삭제는 기본 dry-run, 실제 실행은 `--apply-deletes`.
-- Fetch와 Query 결과 및 RU 차이 설명 표 추가.
+- Fetch와 Query 결과, 속도, top match, 그리고 응답에 포함될 경우 RU 차이 설명 표 추가.
 
 ### 4.5 UI와 비교 스크립트
 
 - Streamlit UI: `PYTHONPATH=src streamlit run ui/streamlit_app.py`.
-- Namespace 선택, top_k 조정, filter 입력, Sources 표시.
+- Namespace 선택, top_k 조정, minimum `user_score` 필터, Sources 표시.
 - `scripts/compare_rag_vanilla.py`로 RAG vs Vanilla 비교.
 
 ### 4.6 top_k 실험
 
 - `scripts/topk_experiment.py` 설명.
 - 기본은 dry-run, 실제 실행은 `--run`.
-- top_k가 커질수록 더 많은 근거를 볼 수 있지만 비용과 잡음이 늘어날 수 있음을 분석.
+- top_k가 커질수록 더 많은 근거를 볼 수 있지만 컨텍스트 길이와 잡음이 늘어날 수 있음을 분석.
 
 ## 5. 결과 및 분석
 
@@ -137,7 +137,7 @@
 | backend CRUD | `backend` | 피드백 저장/조회 CRUD API 설계 시 주의점은? | 서비스 계층, 요청/응답 스키마, 멱등 ID 근거 제시 | 일반 REST API 패턴 설명 | 프로젝트 내부 선택 근거 반영 여부 |
 | debugging pytest | `debugging` | pytest가 간헐적으로 실패할 때 어떻게 접근했나? | 재현 조건 고정, 로그 지점 축소, fail-fast 환경 검증 출처 포함 | 일반 디버깅 절차 나열 | 과거 로그의 원인 분석 방식 반영 |
 | planning PRD | `planning` | RAG 챗봇 PRD/일정 계획은 어떻게 나누는 게 좋은가? | 평가 기준 중심 산출물, 위험 분리, 완료 조건 제시 | 일반 프로젝트 일정 조언 | 과제 루브릭과 연결된 계획성 |
-| ai_modeling PyTorch | `ai_modeling` | 모델링 실험에서 top_k와 검색 품질을 어떻게 비교할까? | top_k별 검색 결과와 답변 품질/RU 균형을 근거로 설명 | 일반 실험 조언 | 검색 기반 실험 설계와 비용 분석 |
+| ai_modeling PyTorch | `ai_modeling` | 모델링 실험에서 top_k와 검색 품질을 어떻게 비교할까? | top_k별 출처 수, 상위 출처, 답변 길이 변화를 근거로 설명 | 일반 실험 조언 | 검색 기반 실험 설계와 답변 구체성 분석 |
 
 ### 5.2 검색 컨텍스트 품질 분석
 
@@ -147,9 +147,9 @@
 
 ### 5.3 확장 기능 결과
 
-- UI: 사용자가 namespace/top_k/filter를 바꿔 검색 결과와 Sources 변화를 확인.
-- Metadata filter: `$gte`, `$eq`, `$in` 등 조건으로 검색 범위 제한.
-- top_k experiment: `top_k=1/3/5/10`에서 답변 구체성, 출처 수, RU 비용 균형 비교.
+- UI: 사용자가 namespace/top_k/minimum `user_score`를 바꿔 검색 결과와 Sources 변화를 확인.
+- Metadata filter: `$gte`, `$eq`, `$in` 등 조건으로 검색 범위 제한. UI는 minimum `user_score`를 직접 노출하고, 나머지 필터는 코드/API 수준에서 지원.
+- top_k experiment: `top_k=1/3/5/10`에서 답변 구체성, 출처 수, 상위 출처 변화, 실패 상태를 비교.
 
 ### 5.4 Metric 비교 논의
 
@@ -182,4 +182,3 @@
 - top_k experiment 결과 표.
 - Streamlit UI 화면 캡처.
 - AI 도구 사용 내역: README/report outline 초안 작성 보조, 코드 이해/검증 보조 등 사용 범위를 정직하게 명시.
-
