@@ -15,8 +15,10 @@ class _Column:
 def _load_streamlit_app(monkeypatch):
     streamlit = types.SimpleNamespace(
         cache_resource=lambda func: func,
+        cache_data=lambda func: func,
         set_page_config=lambda **kwargs: None,
         title=lambda text: None,
+        tabs=lambda labels: [_Column() for _ in labels],
         text_area=lambda *args, **kwargs: kwargs.get("value", ""),
         columns=lambda count: [_Column() for _ in range(count)],
         selectbox=lambda label, options: options[0],
@@ -24,6 +26,8 @@ def _load_streamlit_app(monkeypatch):
         button=lambda *args, **kwargs: False,
         subheader=lambda text: None,
         markdown=lambda text: None,
+        dataframe=lambda *args, **kwargs: None,
+        json=lambda value: None,
         error=lambda text: None,
     )
     openai = types.SimpleNamespace(OpenAI=lambda **kwargs: object())
@@ -63,6 +67,10 @@ def test_streamlit_app_contains_required_controls():
     assert 'Feedback Coding Agent RAG' in source
     assert '간단한 할 일 관리 웹앱을 만들어줘' in source
     assert 'Compare RAG vs Vanilla' in source
+    assert '저장소 보기' in source
+    assert 'Show Pinecone Stats' in source
+    assert 'Fetch Selected Log' in source
+    assert 'fetch_log_metadata(' in source
     assert 'run_comparison(' in source
     assert 'st.error(str(exc))' in source
     assert 'Prompt is required.' in source

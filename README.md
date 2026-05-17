@@ -106,6 +106,8 @@ Streamlit UI를 실행합니다.
 PYTHONPATH=src streamlit run ui/streamlit_app.py
 ```
 
+Streamlit 첫 탭인 `저장소 보기`에서는 시연자가 Pinecone에 어떤 로그가 저장되어 있는지 설명할 수 있습니다. 로컬 JSONL 기준 namespace별 원본 로그 수를 보여주고, `Show Pinecone Stats` 버튼으로 실제 Pinecone의 `dimension`, `metric`, 전체 벡터 수, namespace별 벡터 수를 확인합니다. `Fetch Selected Log` 버튼은 선택한 ID를 Pinecone에서 직접 가져와 `text`, `title`, `url`, `user_score` 메타데이터를 보여주므로, RAG 답변의 Sources가 저장된 metadata에서 나온다는 점을 영상에서 설명하기 좋습니다.
+
 ## 인덱스 초기화와 적재 방식
 
 `scripts/init_index.py`는 `text-embedding-3-small`에 맞춰 `dimension=1536`, `metric=cosine` 설정의 Pinecone 인덱스를 준비합니다. 이미 같은 이름의 인덱스가 있으면 다시 만들지 않고 현재 상태를 확인합니다.
@@ -133,4 +135,3 @@ PYTHONPATH=src streamlit run ui/streamlit_app.py
 ```bash
 PYTHONPATH=src pytest -q
 ```
-
