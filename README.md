@@ -130,6 +130,46 @@ Streamlit 첫 탭인 `저장소 보기`에서는 시연자가 Pinecone에 어떤
 
 `scripts/compare_rag_vanilla.py`는 frontend todo, backend CRUD, debugging pytest, planning PRD, ai_modeling PyTorch/RAG 질문을 같은 조건에서 비교하기 위한 스크립트입니다. RAG 답변은 검색된 과거 로그와 출처가 붙고, Vanilla LLM 답변은 Pinecone 검색 없이 생성됩니다.
 
+## Feedback Memory CLI
+
+`feedback-memory`는 답변 생성기가 아닙니다. 이 CLI는 `gpt-4.1-mini`를 사용해 최종 답변을 생성하지 않습니다. 대신 과거에 높은 평가를 받은 코딩 작업 메모리와 피드백 맥락을 검색해서 Codex 같은 외부 코딩 에이전트가 참고할 수 있는 컨텍스트를 제공합니다.
+
+개발 환경에서는 다음 명령으로 CLI와 테스트 의존성을 설치합니다.
+
+```bash
+pip install -e ".[dev]"
+```
+
+사용 가능한 옵션은 도움말에서 확인합니다.
+
+```bash
+feedback-memory --help
+```
+
+특정 요청에 대해 과거 고평점 메모리 컨텍스트만 조회하려면 `context` 명령을 사용합니다. 예시는 `frontend` 네임스페이스에서 점수 4점 이상인 상위 5개 사례를 검색합니다.
+
+```bash
+feedback-memory context "간단한 할 일 관리 웹앱 만들어줘" --namespace frontend --top-k 5 --min-score 4
+```
+
+외부 코딩 에이전트에 검색 컨텍스트를 넘겨 실행하려면 `run` 명령을 사용합니다. 이 명령도 자체적으로 답변을 생성하는 것이 아니라, 검색된 메모리 컨텍스트를 `--agent-cmd`로 지정한 도구에 전달하는 역할입니다.
+
+```bash
+feedback-memory run "간단한 할 일 관리 웹앱 만들어줘" --namespace frontend --agent-cmd codex
+```
+
+저장된 네임스페이스와 메모리 상태는 `stats`로 확인합니다.
+
+```bash
+feedback-memory stats
+```
+
+특정 ID의 메모리를 직접 확인하려면 `fetch`를 사용합니다.
+
+```bash
+feedback-memory fetch frontend-0001 --namespace frontend
+```
+
 ## 테스트
 
 ```bash
