@@ -190,7 +190,11 @@ def test_build_feedback_log_rejects_invalid_score_through_coding_log():
 
 
 class FakeEmbeddings:
+    def __init__(self):
+        self.create_calls = []
+
     def create(self, **kwargs):
+        self.create_calls.append(kwargs)
         return type("Response", (), {"data": [type("Item", (), {"embedding": [0.1, 0.2, 0.3]})()]})()
 
 
@@ -209,6 +213,7 @@ class FakeIndex:
 
 def test_remember_feedback_embeds_and_upserts_single_memory():
     index = FakeIndex()
+    openai_client = FakeOpenAIClient()
 
     log = remember_feedback(
         user_prompt="pytest 실패 원인을 분석해줘",
@@ -219,16 +224,25 @@ def test_remember_feedback_embeds_and_upserts_single_memory():
         design_choices="먼저 재현하고 로그를 확인했다.",
         framework="pytest",
         task_kind="debugging",
-        openai_client=FakeOpenAIClient(),
+        openai_client=openai_client,
         pinecone_index=index,
         log_id="debugging-manual-0001",
         created_at="2026-05-17",
     )
 
     assert log.id == "debugging-manual-0001"
+    assert len(openai_client.embeddings.create_calls) == 1
+    assert openai_client.embeddings.create_calls[0]["input"] == [log.embedding_text()]
+    assert "pytest 실패 원인을 분석해줘" in openai_client.embeddings.create_calls[0]["input"][0]
+    assert "실패 재현 명령과 traceback 기준으로 원인을 좁혔다." in openai_client.embeddings.create_calls[0]["input"][0]
+    assert "점수: 4" in openai_client.embeddings.create_calls[0]["input"][0]
+    assert len(index.upsert_calls) == 1
     assert index.upsert_calls[0]["namespace"] == "debugging"
     vector = index.upsert_calls[0]["vectors"][0]
     assert vector["id"] == "debugging-manual-0001"
     assert vector["values"] == [0.1, 0.2, 0.3]
     assert vector["metadata"]["user_score"] == 4
+    assert vector["metadata"]["text"] == log.embedding_text()
     assert vector["metadata"]["title"] == "debugging feedback memory debugging-manual-0001"
+    assert vector["metadata"]["url"] == "memory://debugging/debugging-manual-0001"
+    assert vector["metadata"]["created_at_yyyymmdd"] == 20260517
