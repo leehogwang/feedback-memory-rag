@@ -1,6 +1,13 @@
 from collections.abc import Sequence
+from datetime import date
+from uuid import uuid4
 
+from feedback_rag.config import load_settings
+from feedback_rag.embeddings import embed_texts
 from feedback_rag.models import RetrievedDoc
+from feedback_rag.models import CodingLog
+from feedback_rag.namespace import choose_namespace
+from feedback_rag.pinecone_store import build_vectors, create_pinecone_client, ensure_index, get_index
 from feedback_rag.rag.retrieve import retrieve
 
 
@@ -16,6 +23,99 @@ def _truncate_memory_text(text: str) -> str:
     if len(text) <= MAX_MEMORY_TEXT_CHARS:
         return text
     return f"{text[:MAX_MEMORY_TEXT_CHARS].rstrip()}\n...[truncated]"
+
+
+def _default_log_id(namespace: str) -> str:
+    return f"{namespace}-{date.today().isoformat()}-{uuid4().hex[:8]}"
+
+
+def build_feedback_log(
+    user_prompt: str,
+    result_summary: str,
+    user_score: int,
+    namespace: str | None = None,
+    feedback_reason: str = "",
+    design_choices: str = "",
+    framework: str = "general",
+    style: str = "concise",
+    task_kind: str = "general",
+    log_id: str | None = None,
+    created_at: str | None = None,
+) -> CodingLog:
+    """사용자 피드백을 Pinecone에 저장할 CodingLog로 변환합니다."""
+    selected_namespace = namespace or choose_namespace(user_prompt)
+    selected_log_id = log_id or _default_log_id(selected_namespace)
+    selected_created_at = created_at or date.today().isoformat()
+
+    # 점수와 메타데이터 필수값 검증은 CodingLog의 __post_init__에서 한 번에 처리합니다.
+    return CodingLog(
+        id=selected_log_id,
+        namespace=selected_namespace,
+        prompt=user_prompt,
+        result_summary=result_summary,
+        design_choices=design_choices,
+        feedback_reason=feedback_reason,
+        user_score=user_score,
+        framework=framework,
+        style=style,
+        task_kind=task_kind,
+        created_at=selected_created_at,
+        title=f"{selected_namespace} feedback memory {selected_log_id}",
+        url=f"memory://{selected_namespace}/{selected_log_id}",
+    )
+
+
+def _create_openai_client(settings):
+    from openai import OpenAI
+
+    return OpenAI(api_key=settings.openai_api_key)
+
+
+def remember_feedback(
+    user_prompt: str,
+    result_summary: str,
+    user_score: int,
+    namespace: str | None = None,
+    feedback_reason: str = "",
+    design_choices: str = "",
+    framework: str = "general",
+    style: str = "concise",
+    task_kind: str = "general",
+    openai_client=None,
+    pinecone_index=None,
+    log_id: str | None = None,
+    created_at: str | None = None,
+) -> CodingLog:
+    """피드백 로그 하나를 임베딩한 뒤 해당 네임스페이스에 단건 upsert합니다."""
+    log = build_feedback_log(
+        user_prompt=user_prompt,
+        result_summary=result_summary,
+        user_score=user_score,
+        namespace=namespace,
+        feedback_reason=feedback_reason,
+        design_choices=design_choices,
+        framework=framework,
+        style=style,
+        task_kind=task_kind,
+        log_id=log_id,
+        created_at=created_at,
+    )
+
+    settings = None
+    if openai_client is None or pinecone_index is None:
+        settings = load_settings()
+    if openai_client is None:
+        openai_client = _create_openai_client(settings)
+    if pinecone_index is None:
+        pinecone_client = create_pinecone_client(settings)
+        ensure_index(pinecone_client, settings)
+        pinecone_index = get_index(pinecone_client, settings)
+
+    # 단일 로그만 저장하므로 embed_texts 입력도 1개, upsert 벡터도 정확히 1개로 유지합니다.
+    embedding = embed_texts(openai_client, [log.embedding_text()])[0]
+    vector = build_vectors([log], [embedding])
+    pinecone_index.upsert(vectors=vector, namespace=log.namespace)
+    return log
 
 
 def format_memory_context(user_prompt: str, namespace: str, docs: Sequence[RetrievedDoc]) -> str:

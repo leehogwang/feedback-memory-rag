@@ -1,4 +1,4 @@
-from feedback_rag.memory import format_memory_context
+from feedback_rag.memory import build_feedback_log, format_memory_context, remember_feedback
 from feedback_rag.models import RetrievedDoc
 import feedback_rag.memory as memory
 
@@ -128,3 +128,107 @@ def test_retrieve_memory_context_defaults_to_top_k_5(monkeypatch):
         }
     ]
     assert "frontend-0002" in context
+
+
+def test_build_feedback_log_validates_score_and_generates_metadata():
+    log = build_feedback_log(
+        user_prompt="사용자 CRUD API를 만들어줘",
+        result_summary="FastAPI 라우터와 서비스 계층을 분리했다.",
+        user_score=5,
+        namespace="backend",
+        feedback_reason="구조가 명확해서 좋았다.",
+        design_choices="라우터는 얇게 두고 비즈니스 로직은 서비스에 배치했다.",
+        framework="fastapi",
+        task_kind="crud_api",
+        log_id="backend-manual-0001",
+        created_at="2026-05-17",
+    )
+
+    assert log.id == "backend-manual-0001"
+    assert log.namespace == "backend"
+    assert log.user_score == 5
+    assert log.metadata()["title"] == "backend feedback memory backend-manual-0001"
+    assert log.metadata()["url"] == "memory://backend/backend-manual-0001"
+
+
+def test_build_feedback_log_uses_namespace_router_when_namespace_is_none():
+    log = build_feedback_log(
+        user_prompt="pytest traceback 실패 원인을 분석해줘",
+        result_summary="traceback 기준으로 실패 지점을 찾았다.",
+        user_score=4,
+        namespace=None,
+        feedback_reason="원인 설명이 정확했다.",
+        design_choices="재현 로그를 먼저 확인했다.",
+        framework="pytest",
+        task_kind="debugging",
+        log_id="debugging-manual-0002",
+        created_at="2026-05-17",
+    )
+
+    assert log.namespace == "debugging"
+    assert log.metadata()["url"] == "memory://debugging/debugging-manual-0002"
+
+
+def test_build_feedback_log_rejects_invalid_score_through_coding_log():
+    try:
+        build_feedback_log(
+            user_prompt="사용자 CRUD API를 만들어줘",
+            result_summary="FastAPI 라우터와 서비스 계층을 분리했다.",
+            user_score=6,
+            namespace="backend",
+            feedback_reason="구조가 명확해서 좋았다.",
+            design_choices="라우터는 얇게 두었다.",
+            framework="fastapi",
+            task_kind="crud_api",
+            log_id="backend-manual-0002",
+            created_at="2026-05-17",
+        )
+    except ValueError as exc:
+        assert "user_score must be between 1 and 5" in str(exc)
+    else:
+        raise AssertionError("expected invalid user_score to raise ValueError")
+
+
+class FakeEmbeddings:
+    def create(self, **kwargs):
+        return type("Response", (), {"data": [type("Item", (), {"embedding": [0.1, 0.2, 0.3]})()]})()
+
+
+class FakeOpenAIClient:
+    def __init__(self):
+        self.embeddings = FakeEmbeddings()
+
+
+class FakeIndex:
+    def __init__(self):
+        self.upsert_calls = []
+
+    def upsert(self, vectors, namespace):
+        self.upsert_calls.append({"vectors": vectors, "namespace": namespace})
+
+
+def test_remember_feedback_embeds_and_upserts_single_memory():
+    index = FakeIndex()
+
+    log = remember_feedback(
+        user_prompt="pytest 실패 원인을 분석해줘",
+        result_summary="실패 재현 명령과 traceback 기준으로 원인을 좁혔다.",
+        user_score=4,
+        namespace="debugging",
+        feedback_reason="진단이 정확했다.",
+        design_choices="먼저 재현하고 로그를 확인했다.",
+        framework="pytest",
+        task_kind="debugging",
+        openai_client=FakeOpenAIClient(),
+        pinecone_index=index,
+        log_id="debugging-manual-0001",
+        created_at="2026-05-17",
+    )
+
+    assert log.id == "debugging-manual-0001"
+    assert index.upsert_calls[0]["namespace"] == "debugging"
+    vector = index.upsert_calls[0]["vectors"][0]
+    assert vector["id"] == "debugging-manual-0001"
+    assert vector["values"] == [0.1, 0.2, 0.3]
+    assert vector["metadata"]["user_score"] == 4
+    assert vector["metadata"]["title"] == "debugging feedback memory debugging-manual-0001"
