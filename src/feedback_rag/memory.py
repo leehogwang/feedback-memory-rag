@@ -25,9 +25,10 @@ def format_memory_context(user_prompt: str, namespace: str, docs: Sequence[Retri
     header = [
         "[Feedback Memory Context]",
         f"Namespace: {namespace}",
-        f"Current user prompt: {user_prompt.strip()}",
+        f"User request: {user_prompt.strip()}",
         (
             "아래 기억은 과거 사용자가 평가한 작업 로그입니다. "
+            "실제 코딩 답변은 만들지 말고, 다음 작업 방향을 정할 때 참고하세요. "
             "현재 답변은 이 기억을 참고하되, 실제로 검색된 id/title/url/score/text만 근거로 사용하세요."
         ),
     ]
