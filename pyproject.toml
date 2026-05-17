@@ -10,6 +10,9 @@ dependencies = [
   "streamlit>=1.34.0",
 ]
 
+[project.scripts]
+feedback-memory = "feedback_rag.cli:main"
+
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0.0",
