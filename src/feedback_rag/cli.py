@@ -85,7 +85,12 @@ def _handle_run(args: argparse.Namespace) -> int:
     _print_streams(result.stdout, result.stderr)
 
     raw_score = input("작업 결과 점수(1-5, skip으로 저장 생략): ")
-    user_score = parse_user_score(raw_score)
+    try:
+        user_score = parse_user_score(raw_score)
+    except ValueError as exc:
+        # 사용자가 잘못 입력한 점수는 traceback 대신 CLI 오류 메시지로 안내합니다.
+        print(str(exc), file=sys.stderr)
+        return 2
     if user_score is None:
         print("저장을 건너뜁니다.")
         return result.exit_code

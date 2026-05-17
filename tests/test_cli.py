@@ -146,3 +146,32 @@ def test_run_command_does_not_save_when_user_skips(monkeypatch, capsys):
     assert exit_code == 0
     assert remember_calls == []
     assert "저장을 건너뜁니다." in capsys.readouterr().out
+
+
+def test_run_command_returns_2_for_invalid_user_score(monkeypatch, capsys):
+    remember_calls = []
+
+    monkeypatch.setattr(cli, "retrieve_memory_context", lambda *args, **kwargs: "memory context")
+    monkeypatch.setattr(cli, "build_agent_prompt", lambda memory_context, user_prompt: "agent prompt")
+    monkeypatch.setattr(
+        cli,
+        "run_agent_command",
+        lambda command, prompt: AgentRunResult(exit_code=0, stdout="", stderr=""),
+    )
+    monkeypatch.setattr(cli, "remember_feedback", lambda **kwargs: remember_calls.append(kwargs))
+    monkeypatch.setattr(cli, "input", lambda _prompt: "6")
+
+    exit_code = cli.main(
+        [
+            "run",
+            "작업 요청",
+            "--namespace",
+            "frontend",
+            "--agent-cmd",
+            "codex",
+        ]
+    )
+
+    assert exit_code == 2
+    assert remember_calls == []
+    assert "score must be 1-5 or skip" in capsys.readouterr().err
