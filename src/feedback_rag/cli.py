@@ -5,7 +5,10 @@ import sys
 from builtins import input
 
 from feedback_rag.agent_adapter import build_agent_prompt, parse_user_score, run_agent_command
+from feedback_rag.config import load_settings
 from feedback_rag.memory import remember_feedback, retrieve_memory_context
+from feedback_rag.pinecone_store import create_pinecone_client, get_index
+from feedback_rag.repository_view import describe_index_summary, fetch_log_metadata
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,6 +36,18 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="External agent command to run. The built prompt is passed through stdin.",
     )
+
+    subparsers.add_parser(
+        "stats",
+        help="Print Pinecone index summary and namespace vector counts.",
+    )
+
+    fetch_parser = subparsers.add_parser(
+        "fetch",
+        help="Fetch one feedback log metadata record by Pinecone vector ID.",
+    )
+    fetch_parser.add_argument("log_id", help="Feedback log vector ID to fetch.")
+    fetch_parser.add_argument("--namespace", required=True, help="Pinecone namespace to fetch from.")
     return parser
 
 
@@ -56,6 +71,35 @@ def _result_summary(stdout: str) -> str:
     if not summary:
         return "에이전트 실행 결과 stdout이 비어 있어 저장 가능한 요약이 없습니다."
     return summary[:1200]
+
+
+def _index_from_settings():
+    # 설정 로드와 Pinecone index 핸들 생성을 한곳에 모아 stats/fetch 명령이 같은 연결 경로를 씁니다.
+    settings = load_settings()
+    client = create_pinecone_client(settings)
+    return get_index(client, settings)
+
+
+def _print_stats() -> int:
+    index = _index_from_settings()
+    summary, namespace_rows = describe_index_summary(index.describe_index_stats())
+    for key, value in summary.items():
+        print(f"{key}: {value}")
+    for row in namespace_rows:
+        print(f"{row['namespace']}: {row['pinecone_vectors']}")
+    return 0
+
+
+def _print_fetch(args: argparse.Namespace) -> int:
+    index = _index_from_settings()
+    metadata = fetch_log_metadata(index, args.namespace, args.log_id)
+    # Fetch 데모에서는 출처 확인에 필요한 핵심 메타데이터를 먼저 보여준 뒤 원문 text를 그대로 출력합니다.
+    print(f"title: {metadata.get('title', '')}")
+    print(f"url: {metadata.get('url', '')}")
+    print(f"user_score: {metadata.get('user_score', '')}")
+    print()
+    print(metadata.get("text", ""))
+    return 0
 
 
 def _handle_context(args: argparse.Namespace) -> int:
@@ -112,5 +156,9 @@ def main(argv: list[str] | None = None) -> int:
         return _handle_context(args)
     if args.command == "run":
         return _handle_run(args)
+    if args.command == "stats":
+        return _print_stats()
+    if args.command == "fetch":
+        return _print_fetch(args)
     parser.error(f"unknown command: {args.command}")
     return 2

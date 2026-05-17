@@ -64,6 +64,52 @@ def test_search_command_is_alias_for_context(monkeypatch, capsys):
     assert capsys.readouterr().out == "alias context\n"
 
 
+def test_stats_command_prints_summary(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "load_settings", lambda: type("Settings", (), {"pinecone_index_name": "feedback-rag"})())
+    monkeypatch.setattr(cli, "create_pinecone_client", lambda settings: object())
+    monkeypatch.setattr(
+        cli,
+        "get_index",
+        lambda client, settings: type("Index", (), {"describe_index_stats": lambda self: "stats"})(),
+    )
+    monkeypatch.setattr(
+        cli,
+        "describe_index_summary",
+        lambda stats: ({"total_vector_count": 300}, [{"namespace": "frontend", "pinecone_vectors": 60}]),
+    )
+
+    exit_code = cli.main(["stats"])
+
+    out = capsys.readouterr().out
+    assert exit_code == 0
+    assert "total_vector_count: 300" in out
+    assert "frontend: 60" in out
+
+
+def test_fetch_command_prints_metadata(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "load_settings", lambda: type("Settings", (), {"pinecone_index_name": "feedback-rag"})())
+    monkeypatch.setattr(cli, "create_pinecone_client", lambda settings: object())
+    monkeypatch.setattr(cli, "get_index", lambda client, settings: object())
+    monkeypatch.setattr(
+        cli,
+        "fetch_log_metadata",
+        lambda index, namespace, log_id: {
+            "title": "frontend feedback log #001",
+            "url": "log://frontend/frontend-0001",
+            "user_score": 5,
+            "text": "사용자 요청:\n간단한 할 일 관리 웹앱",
+        },
+    )
+
+    exit_code = cli.main(["fetch", "frontend-0001", "--namespace", "frontend"])
+
+    out = capsys.readouterr().out
+    assert exit_code == 0
+    assert "frontend feedback log #001" in out
+    assert "log://frontend/frontend-0001" in out
+    assert "사용자 요청:" in out
+
+
 def test_run_command_invokes_agent_and_saves_score(monkeypatch, capsys):
     calls = {"retrieve": [], "build": [], "run": [], "remember": []}
 
