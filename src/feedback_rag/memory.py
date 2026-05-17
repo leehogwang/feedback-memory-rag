@@ -61,7 +61,7 @@ def format_memory_context(user_prompt: str, namespace: str, docs: Sequence[Retri
 def retrieve_memory_context(
     user_prompt: str,
     namespace: str,
-    top_k: int = 3,
+    top_k: int = 5,
     min_score: int = 4,
     framework: str = "",
     task_kinds: list[str] | None = None,

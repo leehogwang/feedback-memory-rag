@@ -94,3 +94,37 @@ def test_retrieve_memory_context_uses_existing_retrieve_and_formats(monkeypatch)
     ]
     assert "frontend-0001" in context
     assert "gpt-4.1-mini" not in context
+
+
+def test_retrieve_memory_context_defaults_to_top_k_5(monkeypatch):
+    calls = []
+
+    def fake_retrieve(query, top_k, namespace, min_score=4, **kwargs):
+        calls.append(
+            {
+                "query": query,
+                "top_k": top_k,
+                "namespace": namespace,
+                "min_score": min_score,
+                "kwargs": kwargs,
+            }
+        )
+        return [FakeDoc("frontend-0002", "frontend feedback log #002")], []
+
+    monkeypatch.setattr(memory, "retrieve", fake_retrieve)
+
+    context = memory.retrieve_memory_context(
+        user_prompt="대시보드 화면을 개선해줘",
+        namespace="frontend",
+    )
+
+    assert calls == [
+        {
+            "query": "대시보드 화면을 개선해줘",
+            "top_k": 5,
+            "namespace": "frontend",
+            "min_score": 4,
+            "kwargs": {"framework": "", "task_kinds": None, "created_after": ""},
+        }
+    ]
+    assert "frontend-0002" in context
