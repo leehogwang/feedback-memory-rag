@@ -1,5 +1,6 @@
 from feedback_rag.memory import format_memory_context
 from feedback_rag.models import RetrievedDoc
+import feedback_rag.memory as memory
 
 
 def test_format_memory_context_includes_only_retrieved_metadata():
@@ -46,3 +47,50 @@ def test_format_memory_context_returns_clear_empty_context():
     assert "검색된 고평가 기억이 없습니다." in context
     assert "Namespace: debugging" in context
     assert "User request: 새로운 작업" in context
+
+
+class FakeDoc:
+    def __init__(self, id_, title):
+        self.id = id_
+        self.title = title
+        self.url = f"log://frontend/{id_}"
+        self.text = "사용자 평가:\n점수: 5\n이유: 좋은 구조"
+        self.score = 0.88
+
+
+def test_retrieve_memory_context_uses_existing_retrieve_and_formats(monkeypatch):
+    calls = []
+
+    def fake_retrieve(query, top_k, namespace, min_score=4, **kwargs):
+        calls.append(
+            {
+                "query": query,
+                "top_k": top_k,
+                "namespace": namespace,
+                "min_score": min_score,
+                "kwargs": kwargs,
+            }
+        )
+        return [FakeDoc("frontend-0001", "frontend feedback log #001")], []
+
+    monkeypatch.setattr(memory, "retrieve", fake_retrieve)
+
+    context = memory.retrieve_memory_context(
+        user_prompt="간단한 할 일 관리 웹앱을 만들어줘",
+        namespace="frontend",
+        top_k=3,
+        min_score=5,
+        framework="react",
+    )
+
+    assert calls == [
+        {
+            "query": "간단한 할 일 관리 웹앱을 만들어줘",
+            "top_k": 3,
+            "namespace": "frontend",
+            "min_score": 5,
+            "kwargs": {"framework": "react", "task_kinds": None, "created_after": ""},
+        }
+    ]
+    assert "frontend-0001" in context
+    assert "gpt-4.1-mini" not in context

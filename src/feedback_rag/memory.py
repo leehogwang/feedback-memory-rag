@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 
 from feedback_rag.models import RetrievedDoc
+from feedback_rag.rag.retrieve import retrieve
 
 
 MAX_MEMORY_TEXT_CHARS = 900
@@ -55,3 +56,26 @@ def format_memory_context(user_prompt: str, namespace: str, docs: Sequence[Retri
         )
 
     return "\n\n".join(["\n".join(header), *entries])
+
+
+def retrieve_memory_context(
+    user_prompt: str,
+    namespace: str,
+    top_k: int = 3,
+    min_score: int = 4,
+    framework: str = "",
+    task_kinds: list[str] | None = None,
+    created_after: str = "",
+) -> str:
+    """기존 retrieve 결과의 문서만 사용해 피드백 메모리 컨텍스트를 만듭니다."""
+    # 여기서는 LLM 호출을 하지 않고, 검색된 과거 피드백 문서만 프롬프트용 문자열로 바꿉니다.
+    docs, _sources = retrieve(
+        user_prompt,
+        top_k,
+        namespace,
+        min_score=min_score,
+        framework=framework,
+        task_kinds=task_kinds,
+        created_after=created_after,
+    )
+    return format_memory_context(user_prompt=user_prompt, namespace=namespace, docs=docs)
