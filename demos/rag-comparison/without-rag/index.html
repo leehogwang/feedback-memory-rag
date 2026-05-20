@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>오늘의 할 일</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero" aria-labelledby="app-title">
+        <div>
+          <p class="eyebrow">Todo Manager</p>
+          <h1 id="app-title">오늘 할 일</h1>
+          <p class="hero-copy">중요한 일을 빠르게 적고, 완료 상태와 우선순위를 한눈에 확인하세요.</p>
+        </div>
+        <div class="summary" aria-live="polite">
+          <span id="remainingCount">0</span>
+          <small>남은 일</small>
+        </div>
+      </section>
+
+      <section class="composer" aria-label="새 할 일 추가">
+        <form id="todoForm" class="todo-form">
+          <label class="field">
+            <span>할 일</span>
+            <input id="todoInput" type="text" maxlength="80" placeholder="예: 보고서 초안 정리" autocomplete="off" required />
+          </label>
+          <label class="field compact">
+            <span>우선순위</span>
+            <select id="priorityInput">
+              <option value="normal">보통</option>
+              <option value="high">높음</option>
+              <option value="low">낮음</option>
+            </select>
+          </label>
+          <button type="submit">추가</button>
+        </form>
+      </section>
+
+      <section class="toolbar" aria-label="할 일 보기 옵션">
+        <div class="filters" role="group" aria-label="상태 필터">
+          <button class="filter-button active" type="button" data-filter="all">전체</button>
+          <button class="filter-button" type="button" data-filter="active">진행중</button>
+          <button class="filter-button" type="button" data-filter="completed">완료</button>
+        </div>
+        <label class="search-field">
+          <span class="sr-only">할 일 검색</span>
+          <input id="searchInput" type="search" placeholder="검색" autocomplete="off" />
+        </label>
+      </section>
+
+      <section class="list-panel" aria-label="할 일 목록">
+        <ul id="todoList" class="todo-list"></ul>
+        <div id="emptyState" class="empty-state" hidden>
+          <strong>표시할 할 일이 없습니다.</strong>
+          <span>새 할 일을 추가하거나 필터와 검색어를 조정해보세요.</span>
+        </div>
+      </section>
+
+      <footer class="actions">
+        <button id="clearCompleted" class="secondary-button" type="button">완료 항목 정리</button>
+      </footer>
+    </main>
+
+    <template id="todoTemplate">
+      <li class="todo-item">
+        <label class="check-wrap">
+          <input class="todo-check" type="checkbox" />
+          <span class="custom-check" aria-hidden="true"></span>
+        </label>
+        <div class="todo-content">
+          <span class="todo-title"></span>
+          <span class="todo-meta"></span>
+        </div>
+        <button class="delete-button" type="button" aria-label="할 일 삭제">삭제</button>
+      </li>
+    </template>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>

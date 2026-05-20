@@ -146,29 +146,79 @@ pip install -e ".[dev]"
 feedback-memory --help
 ```
 
-특정 요청에 대해 과거 고평점 메모리 컨텍스트만 조회하려면 `context` 명령을 사용합니다. 예시는 `frontend` 네임스페이스에서 점수 4점 이상인 상위 5개 사례를 검색합니다.
+특정 요청에 대해 과거 고평점 메모리 컨텍스트만 조회하려면 `context` 명령을 사용합니다. `top_k=5`, `min_score=4`가 기본값이고, 네임스페이스를 생략하면 요청 문장으로 `frontend`/`backend`/`debugging`/`planning`/`ai_modeling` 중 하나를 자동 선택합니다. 콜론 엔트리포인트는 따옴표 없이 여러 단어를 넘겨도 하나의 요청으로 합칩니다.
 
 ```bash
-feedback-memory context "간단한 할 일 관리 웹앱 만들어줘" --namespace frontend --top-k 5 --min-score 4
+feedback-memory:context 간단한 할 일 관리 웹앱 만들어줘
+feedback-memory context 간단한 할 일 관리 웹앱 만들어줘 --namespace frontend
+feedback-memory:search 간단한 할 일 관리 웹앱
 ```
 
-외부 코딩 에이전트에 검색 컨텍스트를 넘겨 실행하려면 `run` 명령을 사용합니다. 이 명령도 자체적으로 답변을 생성하는 것이 아니라, 검색된 메모리 컨텍스트를 `--agent-cmd`로 지정한 도구에 전달하는 역할입니다.
+외부 코딩 에이전트에 검색 컨텍스트를 넘겨 실행하려면 서브커맨드 없이 요청을 그대로 입력합니다. 기본 에이전트는 `codex`입니다. 이 명령은 자체적으로 답변을 생성하는 것이 아니라, 검색된 메모리 컨텍스트를 Codex에 전달하고 작업 후 1-5점 평가를 물어본 뒤 저장합니다.
 
 ```bash
-feedback-memory run "간단한 할 일 관리 웹앱 만들어줘" --namespace frontend --agent-cmd codex
+feedback-memory 간단한 할 일 관리 웹앱 만들어줘
+```
+
+다른 에이전트 CLI를 쓰고 싶을 때만 `--agent-cmd`를 지정합니다.
+
+```bash
+feedback-memory 간단한 할 일 관리 웹앱 만들어줘 --agent-cmd claude
+```
+
+이미 코딩 에이전트가 작업을 끝낸 뒤 플러그인이나 hook에서 점수만 저장하려면 `remember` 명령을 사용합니다. 사용자가 이 명령을 직접 작성하는 것이 아니라, 사용자는 1-5점만 답하고 에이전트가 원래 요청과 작업 결과 텍스트를 넘깁니다. `--summary`를 생략하면 CLI가 `gpt-4.1-mini`로 작업 결과를 한 문장 요약해 저장합니다.
+
+```bash
+feedback-memory:remember \
+  --prompt 간단한 할 일 관리 웹앱 만들어줘 \
+  --result-text localStorage 기반 todo CRUD를 구현했다 \
+  --score 5 \
+  --framework react
 ```
 
 저장된 네임스페이스와 메모리 상태는 `stats`로 확인합니다.
 
 ```bash
-feedback-memory stats
+feedback-memory:stats
 ```
 
 특정 ID의 메모리를 직접 확인하려면 `fetch`를 사용합니다.
 
 ```bash
-feedback-memory fetch frontend-0001 --namespace frontend
+feedback-memory:fetch frontend-0001
 ```
+
+## Codex Plugin
+
+이 저장소에는 repo-local Codex 플러그인도 포함되어 있습니다.
+
+```text
+plugins/feedback-memory/
+  .codex-plugin/plugin.json
+  skills/feedback-memory/SKILL.md
+  scripts/context.sh
+  scripts/remember.sh
+```
+
+플러그인 등록 정보는 `.agents/plugins/marketplace.json`에 있습니다. Codex가 이 repo-local marketplace를 읽는 환경에서는 `feedback-memory` 플러그인을 설치하거나 활성화해서 사용할 수 있습니다. 플러그인의 실제 동작은 모두 `feedback-memory` CLI를 호출하는 얇은 wrapper입니다.
+
+작업 전 컨텍스트 검색:
+
+```bash
+plugins/feedback-memory/scripts/context.sh 간단한 할 일 관리 웹앱 만들어줘
+```
+
+작업 후 점수 저장:
+
+```bash
+plugins/feedback-memory/scripts/remember.sh \
+  --prompt 간단한 할 일 관리 웹앱 만들어줘 \
+  --result-text localStorage 기반 todo CRUD를 구현했다 \
+  --score 5 \
+  --framework react
+```
+
+Codex 안에서 이 플러그인을 사용할 때의 흐름은 `feedback-memory` 스킬이 작업 전에 `context.sh`로 과거 고평점 기억을 검색하고, 작업 완료 후 사용자에게는 1-5점만 묻는 방식입니다. 원래 요청, 작업 결과 텍스트, namespace, framework/style/task_kind 같은 저장 필드는 Codex가 현재 작업 내용을 보고 채워 `remember.sh`로 저장합니다. 저장용 summary는 사용자가 쓰는 값이 아니라 LLM이 생성합니다. namespace는 명시할 수도 있지만, 보통은 요청 문장 기반 자동 선택을 사용합니다. Claude Code 같은 다른 CLI에도 같은 원리로 hook 또는 slash command에서 두 스크립트를 호출하면 붙일 수 있습니다.
 
 ## 테스트
 

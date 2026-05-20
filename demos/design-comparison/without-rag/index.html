@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LumaCup | 스마트 온도 텀블러</title>
+    <link rel="preconnect" href="https://images.unsplash.com" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- 상단 네비게이션은 브랜드 확인과 구매 행동을 가장 짧은 동선으로 연결한다. -->
+    <header class="site-header">
+      <nav class="nav" aria-label="주요 메뉴">
+        <a class="brand" href="#top">LumaCup</a>
+        <div class="nav-links">
+          <a href="#features">기능</a>
+          <a href="#specs">사양</a>
+          <a href="#order">구매</a>
+        </div>
+        <a class="nav-cta" href="#order">예약하기</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <!-- 히어로는 제품 이름, 핵심 가치, 실제 사용 장면을 한 화면에서 바로 전달한다. -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <p class="eyebrow">Smart temperature tumbler</p>
+          <h1 id="hero-title">LumaCup</h1>
+          <p class="lead">
+            커피는 따뜻하게, 아이스티는 차갑게. LumaCup은 원하는 온도를 오래 유지하고
+            손잡이의 LED로 현재 상태를 알려주는 스마트 텀블러입니다.
+          </p>
+          <div class="hero-actions" aria-label="주요 행동">
+            <a class="button primary" href="#order">129,000원에 예약</a>
+            <a class="button secondary" href="#features">기능 보기</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="quick-specs" aria-label="핵심 사양">
+        <article>
+          <strong>12시간</strong>
+          <span>보온 유지</span>
+        </article>
+        <article>
+          <strong>6시간</strong>
+          <span>보냉 유지</span>
+        </article>
+        <article>
+          <strong>360ml</strong>
+          <span>매일 쓰기 좋은 용량</span>
+        </article>
+      </section>
+
+      <section id="features" class="section" aria-labelledby="features-title">
+        <div class="section-heading">
+          <p class="eyebrow">Daily control</p>
+          <h2 id="features-title">마시는 순간까지 딱 좋은 온도</h2>
+          <p>
+            복잡한 앱 없이 컵 자체에서 온도 상태를 확인하고, 출근길과 책상 위에서
+            안정적으로 사용할 수 있게 설계했습니다.
+          </p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span>01</span>
+            <h3>LED 온도 링</h3>
+            <p>손잡이의 색상 변화로 뜨거움, 적정 온도, 차가움을 빠르게 확인합니다.</p>
+          </article>
+          <article class="feature-card">
+            <span>02</span>
+            <h3>한 손 개폐 뚜껑</h3>
+            <p>가방 안에서는 잠기고 마실 때는 한 번에 열리는 슬라이드 구조입니다.</p>
+          </article>
+          <article class="feature-card">
+            <span>03</span>
+            <h3>무선 충전 코스터</h3>
+            <p>책상에 놓기만 하면 배터리를 보충해 하루 루틴을 끊지 않습니다.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="specs" class="spec-section" aria-labelledby="specs-title">
+        <div>
+          <p class="eyebrow">Built for commute</p>
+          <h2 id="specs-title">가볍고, 새지 않고, 오래 갑니다</h2>
+        </div>
+        <dl class="spec-list">
+          <div>
+            <dt>무게</dt>
+            <dd>285g</dd>
+          </div>
+          <div>
+            <dt>소재</dt>
+            <dd>스테인리스 스틸 304</dd>
+          </div>
+          <div>
+            <dt>충전</dt>
+            <dd>USB-C / 무선 코스터</dd>
+          </div>
+          <div>
+            <dt>방수</dt>
+            <dd>IPX6 생활 방수</dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- 마지막 CTA는 제품 구성과 예약 버튼만 남겨 페이지의 목적을 명확히 한다. -->
+      <section id="order" class="order" aria-labelledby="order-title">
+        <div>
+          <p class="eyebrow">Launch offer</p>
+          <h2 id="order-title">첫 출시 300개 한정 패키지</h2>
+          <p>LumaCup 본체, 무선 충전 코스터, USB-C 케이블, 세척 브러시 포함.</p>
+        </div>
+        <a class="button primary" href="mailto:order@lumacup.example">예약 문의하기</a>
+      </section>
+    </main>
+  </body>
+</html>

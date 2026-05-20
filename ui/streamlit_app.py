@@ -11,8 +11,17 @@ from openai import OpenAI
 
 from feedback_rag.compare import run_comparison
 from feedback_rag.config import load_settings
-from feedback_rag.constants import CHAT_MODEL, NAMESPACES
+from feedback_rag.constants import CHAT_MODEL, LIFECYCLE_NAMESPACE, NAMESPACES
 from feedback_rag.dataset import load_logs_jsonl
+from feedback_rag.embeddings import embed_texts
+from feedback_rag.lifecycle import (
+    DEMO_TEXT,
+    DEMO_VECTOR_ID,
+    compare_fetch_query,
+    maybe_run_delete_examples,
+    run_update_example,
+    summarize_fetch_query,
+)
 from feedback_rag.pinecone_store import create_pinecone_client, get_index
 from feedback_rag.repository_view import (
     describe_index_summary,
@@ -40,6 +49,27 @@ def split_answer_sources(answer: str) -> tuple[str, str]:
     return body, sources
 
 
+def source_text_preview(text: str, max_chars: int = 420) -> str:
+    # 시연 화면에서는 전체 metadata text보다 핵심 부분만 보여줘 Sources의 근거를 빠르게 확인하게 합니다.
+    normalized = " ".join(text.split())
+    if len(normalized) <= max_chars:
+        return normalized
+    return f"{normalized[:max_chars].rstrip()}..."
+
+
+def run_lifecycle_update_fetch_query(openai_client, pinecone_index) -> dict[str, object]:
+    # lifecycle 시연은 전용 문장 하나만 임베딩해 update와 fetch/query 비교에 재사용합니다.
+    embedding = embed_texts(openai_client, [DEMO_TEXT])[0]
+    run_update_example(pinecone_index, embedding)
+    comparison = compare_fetch_query(pinecone_index, embedding)
+    return {
+        "namespace": LIFECYCLE_NAMESPACE,
+        "vector_id": DEMO_VECTOR_ID,
+        "update_applied": True,
+        **summarize_fetch_query(comparison),
+    }
+
+
 @st.cache_data
 def local_logs():
     # 저장소 보기 탭은 Pinecone 전체 스캔 대신 적재 원본 JSONL을 빠르게 읽어 시연 목록으로 사용합니다.
@@ -50,7 +80,7 @@ st.set_page_config(page_title="Feedback Coding Agent RAG", layout="wide")
 
 st.title("Feedback Coding Agent RAG")
 
-repository_tab, compare_tab = st.tabs(["저장소 보기", "답변 비교"])
+repository_tab, compare_tab, lifecycle_tab = st.tabs(["저장소 보기", "답변 비교", "수명주기 시연"])
 
 with repository_tab:
     st.subheader("Stored feedback logs")
@@ -139,8 +169,54 @@ with compare_tab:
                     if rag_sources:
                         st.markdown("#### Sources")
                         st.markdown(rag_sources)
+                        for index, doc in enumerate(result.retrieved_docs, start=1):
+                            with st.expander(f"Source {index}: {doc.title}"):
+                                st.caption(f"id: {doc.id} | url: {doc.url} | score: {doc.score:.4f}")
+                                st.write(source_text_preview(doc.text))
                 with vanilla_column:
                     st.subheader("Vanilla")
                     st.markdown(result.vanilla_answer)
             except Exception as exc:
                 st.error(str(exc))
+
+with lifecycle_tab:
+    st.subheader("Pinecone lifecycle demo")
+    st.markdown(
+        f"`{LIFECYCLE_NAMESPACE}` namespace에서만 update, fetch/query, delete 3종을 시연합니다. "
+        "`frontend`, `backend` 같은 실제 RAG 데이터는 삭제하지 않습니다."
+    )
+
+    st.markdown("#### Update and Fetch vs Query")
+    st.code(
+        f"""index.update(
+    id="{DEMO_VECTOR_ID}",
+    namespace="{LIFECYCLE_NAMESPACE}",
+    set_metadata={{"user_score": 5, "feedback_reason": "업데이트 시연으로 5점 변경"}}
+)
+
+index.fetch(ids=["{DEMO_VECTOR_ID}"], namespace="{LIFECYCLE_NAMESPACE}")
+index.query(vector=query_vector, top_k=1, namespace="{LIFECYCLE_NAMESPACE}", include_metadata=True)""",
+        language="python",
+    )
+    if st.button("Run update + Fetch vs Query"):
+        try:
+            openai_client, pinecone_index = clients()
+            st.json(run_lifecycle_update_fetch_query(openai_client, pinecone_index))
+        except Exception as exc:
+            st.error(str(exc))
+
+    st.markdown("#### Delete examples")
+    st.code(
+        f"""index.delete(ids=["{DEMO_VECTOR_ID}"], namespace="{LIFECYCLE_NAMESPACE}")
+index.delete(filter={{"user_score": {{"$lt": 2}}}}, namespace="{LIFECYCLE_NAMESPACE}")
+index.delete(delete_all=True, namespace="{LIFECYCLE_NAMESPACE}")""",
+        language="python",
+    )
+    st.warning("이 버튼은 demo_lifecycle namespace만 삭제합니다. 실제 피드백 메모리 namespace는 건드리지 않습니다.")
+    if st.button("Apply delete examples in demo_lifecycle"):
+        try:
+            _, pinecone_index = clients()
+            maybe_run_delete_examples(pinecone_index, apply_deletes=True)
+            st.success("ID delete, metadata filter delete, namespace delete_all을 demo_lifecycle에서 실행했습니다.")
+        except Exception as exc:
+            st.error(str(exc))

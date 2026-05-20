@@ -26,9 +26,15 @@ def _load_streamlit_app(monkeypatch):
         button=lambda *args, **kwargs: False,
         subheader=lambda text: None,
         markdown=lambda text: None,
+        code=lambda *args, **kwargs: None,
         dataframe=lambda *args, **kwargs: None,
         json=lambda value: None,
         error=lambda text: None,
+        warning=lambda text: None,
+        success=lambda text: None,
+        expander=lambda label: _Column(),
+        caption=lambda text: None,
+        write=lambda text: None,
     )
     openai = types.SimpleNamespace(OpenAI=lambda **kwargs: object())
     monkeypatch.setitem(sys.modules, "streamlit", streamlit)
@@ -59,6 +65,16 @@ def test_split_answer_sources_returns_empty_sources_when_missing(monkeypatch):
     assert sources == ""
 
 
+def test_source_text_preview_shortens_retrieved_metadata_text(monkeypatch):
+    module = _load_streamlit_app(monkeypatch)
+
+    preview = module.source_text_preview("사용자 요청:\n카페\n\n작업 결과 요약:\n" + "좋음 " * 80, max_chars=60)
+
+    assert "\n" not in preview
+    assert preview.endswith("...")
+    assert len(preview) <= 63
+
+
 def test_streamlit_app_contains_required_controls():
     app = Path('ui/streamlit_app.py')
     source = app.read_text(encoding='utf-8')
@@ -68,10 +84,15 @@ def test_streamlit_app_contains_required_controls():
     assert '간단한 할 일 관리 웹앱을 만들어줘' in source
     assert 'Compare RAG vs Vanilla' in source
     assert '저장소 보기' in source
+    assert '수명주기 시연' in source
     assert 'Show Pinecone Stats' in source
     assert 'Fetch Selected Log' in source
     assert 'fetch_log_metadata(' in source
     assert 'run_comparison(' in source
+    assert 'run_lifecycle_update_fetch_query(' in source
+    assert 'maybe_run_delete_examples(' in source
+    assert 'demo_lifecycle' in source
     assert 'st.error(str(exc))' in source
     assert 'Prompt is required.' in source
     assert 'Sources' in source
+    assert 'source_text_preview(doc.text)' in source

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>오늘 할 일</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell" aria-labelledby="app-title">
+      <section class="todo-panel">
+        <header class="app-header">
+          <div>
+            <p class="eyebrow">Daily checklist</p>
+            <h1 id="app-title">오늘 할 일</h1>
+          </div>
+          <div class="date-badge" id="todayLabel" aria-label="오늘 날짜"></div>
+        </header>
+
+        <form class="todo-form" id="todoForm">
+          <label class="sr-only" for="todoInput">새 할 일</label>
+          <input
+            id="todoInput"
+            type="text"
+            autocomplete="off"
+            maxlength="80"
+            placeholder="예: RAG 데모 영상 촬영하기"
+          />
+          <button type="submit">추가</button>
+        </form>
+
+        <div class="toolbar" aria-label="할 일 필터">
+          <button class="filter-button is-active" type="button" data-filter="all">전체</button>
+          <button class="filter-button" type="button" data-filter="active">진행중</button>
+          <button class="filter-button" type="button" data-filter="completed">완료</button>
+        </div>
+
+        <section class="list-wrap" aria-live="polite">
+          <ul class="todo-list" id="todoList"></ul>
+          <p class="empty-state" id="emptyState">아직 등록된 할 일이 없습니다.</p>
+        </section>
+
+        <footer class="summary-row">
+          <span id="remainingCount">남은 할 일 0개</span>
+          <button class="text-button" id="clearCompleted" type="button">완료 항목 정리</button>
+        </footer>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>할 일 관리</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell" aria-labelledby="app-title">
+      <section class="todo-panel">
+        <header class="app-header">
+          <p class="eyebrow">오늘의 작업</p>
+          <h1 id="app-title">할 일 관리</h1>
+          <p class="summary">
+            <span id="remaining-count">0</span>개 남음
+          </p>
+        </header>
+
+        <form id="todo-form" class="todo-form" autocomplete="off">
+          <label class="sr-only" for="todo-input">새 할 일</label>
+          <input id="todo-input" type="text" placeholder="할 일을 입력하세요" maxlength="80" />
+          <button type="submit">추가</button>
+        </form>
+
+        <div class="filter-bar" aria-label="할 일 필터">
+          <button class="filter-button active" type="button" data-filter="all">전체</button>
+          <button class="filter-button" type="button" data-filter="active">진행중</button>
+          <button class="filter-button" type="button" data-filter="completed">완료</button>
+        </div>
+
+        <ul id="todo-list" class="todo-list" aria-live="polite"></ul>
+        <p id="empty-state" class="empty-state">아직 등록된 할 일이 없습니다.</p>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

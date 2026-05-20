@@ -1,0 +1,32 @@
+{
+  "name": "feedback-memory",
+  "version": "0.1.0",
+  "description": "Inject and store scored feedback memories for coding-agent workflows.",
+  "author": {
+    "name": "Feedback Coding Agent RAG",
+    "email": "local@example.com",
+    "url": "https://github.com/leehogwang/feedback-memory-rag"
+  },
+  "homepage": "https://github.com/leehogwang/feedback-memory-rag",
+  "repository": "https://github.com/leehogwang/feedback-memory-rag",
+  "license": "MIT",
+  "keywords": ["rag", "feedback", "coding-agent", "pinecone"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Feedback Memory",
+    "shortDescription": "Reuse high-scoring coding feedback memories.",
+    "longDescription": "Looks up previous high-scoring coding-agent feedback logs before work starts, then stores the user's 1-5 score and result summary after work finishes.",
+    "developerName": "Feedback Coding Agent RAG",
+    "category": "Productivity",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://github.com/leehogwang/feedback-memory-rag",
+    "privacyPolicyURL": "https://github.com/leehogwang/feedback-memory-rag",
+    "termsOfServiceURL": "https://github.com/leehogwang/feedback-memory-rag",
+    "defaultPrompt": [
+      "Use feedback memory for this coding task.",
+      "Search previous high-scoring frontend work.",
+      "Remember this result with a user score."
+    ],
+    "brandColor": "#2563EB"
+  }
+}

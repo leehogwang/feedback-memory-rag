@@ -12,6 +12,11 @@ dependencies = [
 
 [project.scripts]
 feedback-memory = "feedback_rag.cli:main"
+"feedback-memory:context" = "feedback_rag.cli:context_main"
+"feedback-memory:search" = "feedback_rag.cli:search_main"
+"feedback-memory:stats" = "feedback_rag.cli:stats_main"
+"feedback-memory:fetch" = "feedback_rag.cli:fetch_main"
+"feedback-memory:remember" = "feedback_rag.cli:remember_main"
 
 [project.optional-dependencies]
 dev = [

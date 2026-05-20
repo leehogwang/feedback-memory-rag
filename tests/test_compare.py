@@ -117,6 +117,7 @@ def test_run_comparison_uses_retrieve_prompt_rag_and_vanilla_paths(monkeypatch):
         namespace="frontend",
         rag_answer="RAG 답변",
         vanilla_answer="Vanilla 답변",
+        retrieved_docs=tuple(docs),
     )
     assert calls == [
         ("retrieve", "간단한 할 일 관리 웹앱을 만들어줘", 5, "frontend", openai_client, pinecone_index, 4),

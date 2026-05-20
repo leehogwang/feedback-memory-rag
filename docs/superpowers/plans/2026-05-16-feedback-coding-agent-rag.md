@@ -199,7 +199,7 @@ testpaths = ["tests"]
 Create `.env.example`:
 
 ```bash
-OPENAI_API_KEY=sk-your-openai-key
+OPENAI_API_KEY=your-openai-api-key
 PINECONE_API_KEY=your-pinecone-key
 PINECONE_INDEX_NAME=feedback-coding-agent-rag
 PINECONE_CLOUD=aws

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from feedback_rag.constants import CHAT_MODEL
+from feedback_rag.models import RetrievedDoc
 from feedback_rag.rag.generate import question_answering
 from feedback_rag.rag.prompt import prompt_with_context_builder
 from feedback_rag.rag.retrieve import retrieve
@@ -14,6 +15,7 @@ class ComparisonResult:
     namespace: str
     rag_answer: str
     vanilla_answer: str
+    retrieved_docs: tuple[RetrievedDoc, ...] = ()
 
 
 def vanilla_answer(prompt: str, openai_client, chat_model: str = CHAT_MODEL) -> str:
@@ -64,6 +66,7 @@ def run_comparison(
         namespace=namespace,
         rag_answer=rag_response,
         vanilla_answer=vanilla_response,
+        retrieved_docs=tuple(docs),
     )
 
 
